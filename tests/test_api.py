@@ -1,0 +1,100 @@
+from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
+
+import pixeltable_pgserver
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+import app as api
+import db
+
+
+@pytest.fixture(scope="module")
+def database(tmp_path_factory):
+    server = pixeltable_pgserver.get_server(tmp_path_factory.mktemp("pg"), cleanup_mode="delete")
+    yield server.get_uri()
+    server.cleanup()
+
+
+@pytest.fixture
+def client(database, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", database)
+    monkeypatch.setattr(api, "load_ocr", lambda: None)
+    with TestClient(api.app) as client:
+        with db.connect() as conn:
+            conn.execute("TRUNCATE invoices RESTART IDENTITY CASCADE")
+        yield client
+
+
+@pytest.fixture
+def send(client, lines, monkeypatch):
+    def send(name):
+        monkeypatch.setattr(api, "read", lambda ocr, source: (Image.new("RGB", (9, 9)), lines(name)))
+        png = BytesIO()
+        Image.new("RGB", (9, 9)).save(png, "PNG")
+        response = client.post("/invoices", files={"file": (f"{name}.png", png.getvalue())})
+        assert response.status_code == 201, response.text
+        return response.json()
+    return send
+
+
+def test_good_approved_duplicate_held(client, send):
+    first, second = send("1_clean"), send("4_duplicate")
+    assert first["status"] == "approved" and len(first["invoice"]["items"]) == 3
+    assert second["status"] == "needs_review"
+    assert client.get("/invoices").json()[0]["problems"] == ["Same vendor and invoice number as invoice 1"]
+    assert [i["id"] for i in client.get("/invoices?status=approved").json()] == [1]
+    assert client.get("/invoices/1/page").content.startswith(b"\x89PNG")
+
+
+def test_correct_then_approve(client, send):
+    send("3_bad_photo")
+    fixed = client.patch("/invoices/1", json={"buyer_gstin": "27aaaaa0000a1z2"}).json()
+    assert all(c["passed"] for c in fixed["checks"]) and fixed["status"] == "needs_review"
+    done = client.post("/invoices/1/decision", json={"status": "approved"}).json()
+    assert done["status"] == "approved"
+    assert [(e["actor"], e["action"], e["old_value"], e["new_value"]) for e in done["history"]] == [
+        ("system", "needs_review", None, None),
+        ("person", "corrected", "27AAAAA0000A122", "27AAAAA0000A1Z2"),
+        ("person", "approved", None, None),
+    ]
+    assert client.patch("/invoices/1", json={"total": "1"}).status_code == 409
+    assert client.post("/invoices/1/decision", json={"status": "rejected"}).status_code == 409
+
+
+def test_bad_correction_changes_nothing(client, send):
+    before = send("3_bad_photo")
+    for changes in ({"total": "abc"}, {"status": "approved"}, {"items.9.rate": "1"}, {"vendor": "X", "invoice_date": "soon"}):
+        assert client.patch("/invoices/1", json=changes).status_code == 422
+    assert client.get("/invoices/1").json() == before
+
+
+def test_rejected_invoice_can_be_sent_again(client, send):
+    send("3_bad_photo")
+    client.post("/invoices/1/decision", json={"status": "rejected"})
+    again = send("3_bad_photo")
+    assert next(c for c in again["checks"] if c["name"] == "Not a duplicate")["passed"]
+
+
+def test_two_copies_at_once(client, send, lines):
+    send("5_wrong_tax_type")  # sets up the fake OCR
+    from fields import extract
+    invoice, sources = extract(lines("1_clean"))
+
+    def add(_):
+        with db.connect() as conn:
+            return db.load(conn, db.create(conn, "x", b"x", b"x", invoice, sources))["status"]
+
+    with ThreadPoolExecutor(4) as pool:
+        assert sorted(pool.map(add, range(4))) == ["approved"] + ["needs_review"] * 3
+
+
+def test_bad_uploads(client):
+    assert client.post("/invoices", files={"file": ("a.png", b"not a picture")}).status_code == 422
+    assert client.post("/invoices", files={"file": ("a.png", b"x" * (api.MAX_BYTES + 1))}).status_code == 413
+    assert client.post("/invoices", files={"file": ("a.pdf", b"%PDF-1.4 rubbish")}).status_code == 422
+    two_pages, page = BytesIO(), Image.new("RGB", (9, 9))
+    page.save(two_pages, "PDF", save_all=True, append_images=[page])
+    assert "one-page" in client.post("/invoices", files={"file": ("a.pdf", two_pages.getvalue())}).json()["detail"]
+    assert client.get("/invoices/99").status_code == 404

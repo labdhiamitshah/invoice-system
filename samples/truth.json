@@ -1,9 +1,9 @@
 {
   "1_clean": {
     "vendor": "Sharma Traders",
-    "gstin": "27BBBBB0000B1ZT",
+    "vendor_gstin": "27BBBBB0000B1ZT",
     "number": "ST/26-27/0148",
-    "date": "04 Dec 2026",
+    "invoice_date": "04 Dec 2026",
     "buyer": "Demo Retail Pvt Ltd",
     "buyer_gstin": "27AAAAA0000A1Z2",
     "items": [
@@ -34,9 +34,9 @@
   },
   "2_wrong_total": {
     "vendor": "Nilgiri Office Supplies",
-    "gstin": "29CCCCC0000C1ZG",
+    "vendor_gstin": "29CCCCC0000C1ZG",
     "number": "NOS-2093",
-    "date": "09 Dec 2026",
+    "invoice_date": "09 Dec 2026",
     "buyer": "Demo Retail Pvt Ltd",
     "buyer_gstin": "27AAAAA0000A1Z2",
     "items": [
@@ -61,9 +61,9 @@
   },
   "3_bad_photo": {
     "vendor": "Patel Packaging",
-    "gstin": "24DDDDD0000D1ZH",
+    "vendor_gstin": "24DDDDD0000D1ZH",
     "number": "PP/781",
-    "date": "11 Dec 2026",
+    "invoice_date": "11 Dec 2026",
     "buyer": "Demo Retail Pvt Ltd",
     "buyer_gstin": "27AAAAA0000A1Z2",
     "items": [
@@ -94,9 +94,9 @@
   },
   "4_duplicate": {
     "vendor": "Sharma Traders",
-    "gstin": "27BBBBB0000B1ZT",
+    "vendor_gstin": "27BBBBB0000B1ZT",
     "number": "ST/26-27/0148",
-    "date": "18 Dec 2026",
+    "invoice_date": "18 Dec 2026",
     "buyer": "Demo Retail Pvt Ltd",
     "buyer_gstin": "27AAAAA0000A1Z2",
     "items": [
@@ -127,9 +127,9 @@
   },
   "5_wrong_tax_type": {
     "vendor": "Capital Electricals",
-    "gstin": "07EEEEE0000E1Z4",
+    "vendor_gstin": "07EEEEE0000E1Z4",
     "number": "CE-0562",
-    "date": "15 Dec 2026",
+    "invoice_date": "15 Dec 2026",
     "buyer": "Demo Retail Pvt Ltd",
     "buyer_gstin": "27AAAAA0000A1Z2",
     "items": [

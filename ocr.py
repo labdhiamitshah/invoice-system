@@ -25,13 +25,13 @@ def load_ocr(straighten=True):
     )
 
 
-def read(ocr, path):
-    """Return the image OCR actually read, and its lines of text."""
-    page = ocr.predict(str(path))[0]
+def read(ocr, source):
+    """Return the image OCR actually read, and its lines of text. Source is a file path or a BGR array."""
+    page = ocr.predict(source)[0]
     image = Image.fromarray(page["doc_preprocessor_res"]["output_img"][:, :, ::-1])  # BGR to RGB
     lines = [
-        {"text": text, "confidence": round(float(score), 3), "box": box.tolist()}
-        for text, score, box in zip(page["rec_texts"], page["rec_scores"], page["rec_boxes"])
+        {"text": text, "confidence": round(float(score), 3), "box": box.tolist(), "corners": corners.tolist()}
+        for text, score, box, corners in zip(page["rec_texts"], page["rec_scores"], page["rec_boxes"], page["rec_polys"])
     ]
     return image, lines
 
@@ -52,7 +52,7 @@ if __name__ == "__main__":
     out.mkdir(parents=True, exist_ok=True)
     ocr = load_ocr(straighten=not raw)
     for path in sorted((HERE / "samples").rglob("*.png")):
-        image, lines = read(ocr, path)
+        image, lines = read(ocr, str(path))
         (out / f"{path.stem}.json").write_text(json.dumps(lines, indent=2, ensure_ascii=False))
         draw(image, lines).save(out / f"{path.stem}.png")
         print(f"{path.stem}: {len(lines)} pieces of text")
