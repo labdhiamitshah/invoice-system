@@ -1,9 +1,9 @@
-"""Score the fields and the approve/review decision on every sample. Run ocr.py first."""
+"""Score our own rules (no AI) and the approve/review decision on every sample. Run ocr.py first."""
 import json
 from pathlib import Path
 
 from checks import check
-from fields import Invoice, extract, parse_amount, parse_date
+from fields import Invoice, extract, parse_amount, parse_date, parse_quantity
 
 HERE = Path(__file__).resolve().parent
 AMOUNTS = ("taxable", "cgst", "sgst", "igst", "total")
@@ -15,7 +15,7 @@ def truth():
         answer["invoice_date"] = parse_date(answer["invoice_date"])
         for part in (answer, *answer["items"]):
             for field in part.keys() & {*AMOUNTS, "quantity", "rate", "amount"}:
-                part[field] = part[field] and parse_amount(part[field])
+                part[field] = part[field] and (parse_quantity if field == "quantity" else parse_amount)(part[field])
     return {name: Invoice(**answer) for name, answer in answers.items()}
 
 

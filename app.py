@@ -12,6 +12,8 @@ from PIL import Image, ImageOps
 from pydantic import BaseModel, ValidationError
 
 import db
+import llm
+from checks import all_read
 from fields import Invoice, extract
 from ocr import load_ocr, read
 
@@ -56,6 +58,21 @@ def read_upload(data):
         return read(app.state.ocr, np.array(photo)[:, :, ::-1])
 
 
+def understand(lines):
+    """Find the fields with our own rules, and ask the LLM only if they leave gaps."""
+    invoice, sources = extract(lines)
+    if all_read(invoice).passed:
+        return invoice, sources, None
+    try:
+        ai_invoice, ai_sources = llm.find_fields(lines, invoice.supply_state)
+    except llm.Unavailable as error:
+        return invoice, sources, f"Some fields were not found, and the AI helper could not be used: {error}"
+    if len(ai_sources) <= len(sources):
+        return invoice, sources, "Some fields were not found, and the AI helper did not find more"
+    # Always reviewed: sums prove amounts, but nothing proves the AI chose the right date or number.
+    return ai_invoice, ai_sources, "AI helped find these fields. Compare them with the page"
+
+
 def found(record):
     if record is None:
         raise HTTPException(404, "Invoice not found.")
@@ -73,9 +90,9 @@ def upload(file: UploadFile):
         raise HTTPException(422, str(error)) from error
     png = BytesIO()
     page.save(png, "PNG")
-    invoice, sources = extract(lines)
+    invoice, sources, note = understand(lines)
     with db.connect() as conn:
-        return db.load(conn, db.create(conn, file.filename or "invoice", data, png.getvalue(), invoice, sources))
+        return db.load(conn, db.create(conn, file.filename or "invoice", data, png.getvalue(), invoice, sources, note))
 
 
 @app.get("/invoices")
@@ -132,7 +149,7 @@ def correct(invoice_id: int, changes: dict[str, str | None]):
             wrong = ", ".join(".".join(map(str, e["loc"])) for e in error.errors())
             raise HTTPException(422, f"Not a valid value for: {wrong}") from error
         confirmed = {e["field"] for e in record["history"] if e["action"] == "corrected"} | changes.keys()
-        db.save(conn, invoice_id, invoice, record["sources"], confirmed)
+        db.save(conn, invoice_id, invoice, record["sources"], confirmed, record["note"])
         return db.load(conn, invoice_id)
 
 

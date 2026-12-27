@@ -4,10 +4,12 @@ from pathlib import Path
 
 import pixeltable_pgserver
 import uvicorn
+from dotenv import load_dotenv
 
 if __name__ == "__main__":
+    load_dotenv(Path(__file__).resolve().parent / ".env.local")
     server = None
-    if "DATABASE_URL" not in os.environ:
+    if not os.environ.get("DATABASE_URL"):
         server = pixeltable_pgserver.get_server(Path(__file__).resolve().parent / ".data", cleanup_mode="stop")
         os.environ["DATABASE_URL"] = server.get_uri()
     try:

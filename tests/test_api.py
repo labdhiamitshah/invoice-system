@@ -98,3 +98,33 @@ def test_bad_uploads(client):
     page.save(two_pages, "PDF", save_all=True, append_images=[page])
     assert "one-page" in client.post("/invoices", files={"file": ("a.pdf", two_pages.getvalue())}).json()["detail"]
     assert client.get("/invoices/99").status_code == 404
+
+
+def test_ai_helper_only_for_unknown_layouts(client, send, monkeypatch):
+    calls = []
+
+    def busy(*args):
+        calls.append(args)
+        raise api.llm.Unavailable("the free AI limit is used up or the model is busy")
+
+    monkeypatch.setattr(api.llm, "find_fields", busy)
+    assert send("1_clean")["status"] == "approved" and not calls
+    held = send("6_new_layout")
+    assert held["status"] == "needs_review" and len(calls) == 1
+    assert "limit is used up" in held["note"]
+
+
+def test_worse_ai_answer_is_ignored(client, send, monkeypatch):
+    from fields import Invoice
+    monkeypatch.setattr(api.llm, "find_fields", lambda *args: (Invoice(), {}))
+    held = send("6_new_layout")
+    assert held["invoice"]["vendor"] == "Konkan Hardware Stores" and "did not find more" in held["note"]
+
+
+def test_ai_helped_invoice_still_needs_a_person(client, send, lines, monkeypatch):
+    from fields import extract
+    good = extract(lines("1_clean"))
+    monkeypatch.setattr(api.llm, "find_fields", lambda *args: good)
+    held = send("6_new_layout")
+    assert held["status"] == "needs_review" and [c["name"] for c in held["checks"] if not c["passed"]] == ["Layout is familiar"]
+    assert not client.patch("/invoices/1", json={"vendor": "Sharma"}).json()["checks"][-1]["passed"]

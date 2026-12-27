@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS invoices (
     page          BYTEA NOT NULL,  -- the upright PNG that OCR read, so boxes line up
     sources       JSONB NOT NULL,
     checks        JSONB NOT NULL DEFAULT '[]',
+    note          TEXT,  -- set when the AI helper was needed
     vendor        TEXT,
     vendor_gstin  TEXT,
     number        TEXT,
@@ -67,7 +68,7 @@ def add_event(conn, invoice_id, actor, action, field=None, old=None, new=None):
     )
 
 
-def save(conn, invoice_id, invoice, sources, confirmed=()):
+def save(conn, invoice_id, invoice, sources, confirmed=(), note=None):
     """Store the invoice's fields and rerun its checks. Returns the checks."""
     duplicate_of = None
     if invoice.vendor_gstin and invoice.number:
@@ -79,7 +80,7 @@ def save(conn, invoice_id, invoice, sources, confirmed=()):
             (invoice.vendor_gstin, invoice.number, invoice_id, invoice_id),
         ).fetchone()
         duplicate_of = earlier and earlier["id"]
-    checks = check(invoice, sources, duplicate_of, confirmed)
+    checks = check(invoice, sources, duplicate_of, confirmed, note)
     conn.execute(
         f"UPDATE invoices SET checks = %s, {', '.join(f'{f} = %s' for f in FIELDS)} WHERE id = %s",
         (Jsonb([c.model_dump() for c in checks]), *(getattr(invoice, f) for f in FIELDS), invoice_id),
@@ -90,12 +91,12 @@ def save(conn, invoice_id, invoice, sources, confirmed=()):
     return checks
 
 
-def create(conn, filename, original, page, invoice, sources):
+def create(conn, filename, original, page, invoice, sources, note=None):
     row = conn.execute(
-        "INSERT INTO invoices (status, filename, original, page, sources) VALUES ('needs_review', %s, %s, %s, %s) RETURNING id",
-        (filename, original, page, Jsonb({f: s.model_dump() for f, s in sources.items()})),
+        "INSERT INTO invoices (status, filename, original, page, note, sources) VALUES ('needs_review', %s, %s, %s, %s, %s) RETURNING id",
+        (filename, original, page, note, Jsonb({f: s.model_dump() for f, s in sources.items()})),
     ).fetchone()
-    checks = save(conn, row["id"], invoice, sources)
+    checks = save(conn, row["id"], invoice, sources, note=note)
     set_status(conn, row["id"], "approved" if all(c.passed for c in checks) else "needs_review", "system")
     return row["id"]
 
@@ -108,7 +109,7 @@ def set_status(conn, invoice_id, status, actor):
 def load(conn, invoice_id, lock=False):
     """One invoice with its items, checks and history, or None."""
     row = conn.execute(
-        f"SELECT id, created_at, status, filename, sources, checks, {', '.join(FIELDS)} FROM invoices WHERE id = %s"
+        f"SELECT id, created_at, status, filename, note, sources, checks, {', '.join(FIELDS)} FROM invoices WHERE id = %s"
         + (" FOR UPDATE" if lock else ""),
         (invoice_id,),
     ).fetchone()
@@ -120,6 +121,7 @@ def load(conn, invoice_id, lock=False):
         "created_at": row["created_at"],
         "status": row["status"],
         "filename": row["filename"],
+        "note": row["note"],
         "invoice": Invoice(**{f: row[f] for f in FIELDS}, items=items),
         "sources": {f: Source(**s) for f, s in row["sources"].items()},
         "checks": [Check(**c) for c in row["checks"]],

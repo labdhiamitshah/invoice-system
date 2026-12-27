@@ -8,6 +8,10 @@ from statistics import median
 from pydantic import BaseModel
 
 
+AMOUNT = r"\d[\d,]*\.\d\d\b"
+DATE = r"\d{1,4}[-/. ]+\w{1,9}[-/. ]+\d{1,4}"
+
+
 class Item(BaseModel):
     name: str | None = None
     quantity: Decimal | None = None
@@ -71,6 +75,11 @@ def parse_amount(text):
     if len(digits) > 1 and len(digits[-1]) == 2:  # the last group is paise
         return Decimal("".join(digits[:-1]) + "." + digits[-1])
     return Decimal("".join(digits))
+
+
+def parse_quantity(text):
+    """'40 pcs' -> 40."""
+    return parse_amount(re.sub(r"\s*[A-Za-z]+\.?$", "", text))
 
 
 def parse_date(text):
@@ -165,7 +174,7 @@ def extract(lines):
                 if word.right < columns["quantity"].left and parse_amount(word.text) is None:
                     item.name, places["name"] = word.text, word
                 elif gap(columns[field]) < 3 * word.height:
-                    setattr(item, field, parse_amount(word.text))
+                    setattr(item, field, (parse_quantity if field == "quantity" else parse_amount)(word.text))
                     places[field] = word
             for field, word in places.items():
                 keep(f"items.{len(invoice.items)}.{field}", getattr(item, field), word)

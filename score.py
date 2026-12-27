@@ -11,7 +11,7 @@ TRUTH = json.loads((HERE / "samples" / "truth.json").read_text())
 
 def value(text):
     """Drop the printed label and currency sign: 'No: PP/781' -> 'PP/781', '₹40.00' -> '40.00'."""
-    return re.sub(r"^((No|Date|GSTIN):|[^\w\s])\s*", "", text).strip()
+    return re.sub(r"^((No|Date|GSTIN(/UIN)?):|[^\w\s])\s*", "", text).strip()
 
 
 def expected(invoice):

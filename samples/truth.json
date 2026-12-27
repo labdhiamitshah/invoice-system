@@ -151,5 +151,32 @@
     "sgst": "1,440.00",
     "igst": null,
     "total": "18,880.00"
+  },
+  "6_new_layout": {
+    "vendor": "Konkan Hardware Stores",
+    "vendor_gstin": "30FFFFF0000F1Z6",
+    "number": "KH/2026/311",
+    "invoice_date": "14-Dec-2026",
+    "buyer": "Demo Retail Pvt Ltd",
+    "buyer_gstin": "27AAAAA0000A1Z2",
+    "items": [
+      {
+        "name": "Door hinge",
+        "quantity": "40 pcs",
+        "rate": "75.00",
+        "amount": "3,000.00"
+      },
+      {
+        "name": "Wood screws",
+        "quantity": "10 box",
+        "rate": "120.00",
+        "amount": "1,200.00"
+      }
+    ],
+    "taxable": null,
+    "cgst": null,
+    "sgst": null,
+    "igst": "756.00",
+    "total": "Rs. 4,956.00"
   }
 }

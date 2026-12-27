@@ -6,7 +6,7 @@ Reads GST invoices with OCR, checks the details with code, and sends doubtful on
 
 ## Run it
 
-Needs Python 3.12. The first run downloads the OCR models. No API key is needed.
+Needs Python 3.12. The first run downloads the OCR models. OCR runs on this computer.
 
 ```bash
 python3.12 -m venv .venv
@@ -16,6 +16,18 @@ python3.12 -m venv .venv
 ```
 
 Set `DATABASE_URL` to use another Postgres. There is no login yet, so don't put the API online.
+
+### Optional: AI help for new layouts
+
+When our own rules can't find every field, a free OpenRouter model can say which piece of text is which. It only
+points at text that OCR read, so it can't invent a value, and a person always reviews the result. The invoice's text
+is sent to OpenRouter and the model's provider. Without a key, or when the free limit runs out, the invoice simply goes to review.
+
+```bash
+cp .env.example .env.local       # then put your key in .env.local
+.venv/bin/python llm.py          # shows today's free requests, without using one
+.venv/bin/python llm.py tests/ocr/6_new_layout.json   # try it, using one request
+```
 
 ## Measure it
 
@@ -32,6 +44,7 @@ Set `DATABASE_URL` to use another Postgres. There is no login yet, so don't put 
 |---|---|
 | `ocr.py` | Picture to lines of text, with positions and confidence |
 | `fields.py` | Lines of text to one typed invoice |
+| `llm.py` | Finds the fields with AI when `fields.py` can't |
 | `checks.py` | Rules that decide: approve, or send to a person |
 | `db.py` | Postgres tables and queries |
 | `app.py` | Upload, list, correct, approve and reject |
@@ -39,7 +52,7 @@ Set `DATABASE_URL` to use another Postgres. There is no login yet, so don't put 
 ## Known limits
 
 - One-page invoices only.
-- Fields are found by their labels and positions. Layouts unlike the samples mostly go to review with gaps.
+- Fields are found by their labels and positions. Layouts unlike the samples need the AI helper, or go to review with gaps.
 - The accuracy figures come from fictional invoices with nearly the same layout.
 
 ## How it works
@@ -63,6 +76,7 @@ Everything in `samples/` is fictional.
 | `3_bad_photo.png` | Tilted, blurry and in shadow |
 | `4_duplicate.png` | Same vendor and invoice number as the first |
 | `5_wrong_tax_type.png` | CGST + SGST on a sale between states |
+| `6_new_layout.png` | A layout our own rules don't know |
 
 `samples/hard/` has six rougher photos made from these: tilted, sideways, upside down and blurry.
 `samples/truth.json` holds the correct answers.

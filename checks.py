@@ -70,8 +70,8 @@ def suggest_gstin(gstin):
     return fixed if valid_gstin(fixed) else None
 
 
-def check(invoice: Invoice, sources, duplicate_of=None, confirmed=()):
-    """Run every check. `confirmed` holds fields a person has already corrected."""
+def check(invoice: Invoice, sources, duplicate_of=None, confirmed=(), note=None):
+    """Run every check. `confirmed` holds fields a person has already corrected; `note` says why a person must look anyway."""
     items = item_sums(invoice)
     return [
         all_read(invoice),
@@ -81,6 +81,7 @@ def check(invoice: Invoice, sources, duplicate_of=None, confirmed=()):
         total_sum(invoice, items.suggestions.get("taxable")),
         tax_type(invoice),
         result("Not a duplicate", [f"Same vendor and invoice number as invoice {duplicate_of}"] if duplicate_of else []),
+        result("Layout is familiar", [note] if note else []),
     ]
 
 
