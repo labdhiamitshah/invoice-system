@@ -12,7 +12,7 @@ from pathlib import Path
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from fields import AMOUNT, DATE, Invoice, Item, level, parse_amount, parse_date, parse_quantity
+from fields import AMOUNT, DATE, Invoice, Item, beside, level, parse_amount, parse_date, parse_quantity
 
 API = "https://openrouter.ai/api/v1"
 # Tried in order within one request, each from a different provider. Keep every one ":free", or it costs money.
@@ -129,10 +129,13 @@ def find_fields(lines, supply_state=None):
         for field, piece in pointers:
             if field == "items" or piece is None or not 0 <= piece < len(words):
                 continue
-            value = CLEAN.get(field, str)(words[piece].text)
+            word = words[piece]
+            value = CLEAN.get(field, str)(word.text)
+            if value is None and CLEAN.get(field) is last_amount and (word := beside(words, word)):
+                value = last_amount(word.text)  # it pointed at a label such as "IGST @ 18%"
             if value is not None:
                 setattr(target, field, value)
-                sources[prefix + field] = words[piece].source
+                sources[prefix + field] = word.source
 
     invoice = Invoice(supply_state=supply_state)
     copy(pieces, invoice)

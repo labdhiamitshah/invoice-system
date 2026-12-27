@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS invoices (
     filename      TEXT NOT NULL,
     original      BYTEA NOT NULL,  -- shortcut: files live in Postgres, move to file storage when the database gets large
     page          BYTEA NOT NULL,  -- the upright PNG that OCR read, so boxes line up
-    sources       JSONB NOT NULL,
+    sources       JSONB NOT NULL DEFAULT '{}',
     checks        JSONB NOT NULL DEFAULT '[]',
     note          TEXT,  -- set when the AI helper was needed
     vendor        TEXT,
@@ -82,8 +82,8 @@ def save(conn, invoice_id, invoice, sources, confirmed=(), note=None):
         duplicate_of = earlier and earlier["id"]
     checks = check(invoice, sources, duplicate_of, confirmed, note)
     conn.execute(
-        f"UPDATE invoices SET checks = %s, {', '.join(f'{f} = %s' for f in FIELDS)} WHERE id = %s",
-        (Jsonb([c.model_dump() for c in checks]), *(getattr(invoice, f) for f in FIELDS), invoice_id),
+        f"UPDATE invoices SET checks = %s, sources = %s, {', '.join(f'{f} = %s' for f in FIELDS)} WHERE id = %s",
+        (Jsonb([c.model_dump() for c in checks]), Jsonb({f: s.model_dump() for f, s in sources.items()}), *(getattr(invoice, f) for f in FIELDS), invoice_id),
     )
     conn.execute("DELETE FROM items WHERE invoice_id = %s", (invoice_id,))
     for i, item in enumerate(invoice.items):
@@ -93,8 +93,8 @@ def save(conn, invoice_id, invoice, sources, confirmed=(), note=None):
 
 def create(conn, filename, original, page, invoice, sources, note=None):
     row = conn.execute(
-        "INSERT INTO invoices (status, filename, original, page, note, sources) VALUES ('needs_review', %s, %s, %s, %s, %s) RETURNING id",
-        (filename, original, page, note, Jsonb({f: s.model_dump() for f, s in sources.items()})),
+        "INSERT INTO invoices (status, filename, original, page, note) VALUES ('needs_review', %s, %s, %s, %s) RETURNING id",
+        (filename, original, page, note),
     ).fetchone()
     checks = save(conn, row["id"], invoice, sources, note=note)
     set_status(conn, row["id"], "approved" if all(c.passed for c in checks) else "needs_review", "system")

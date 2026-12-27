@@ -13,8 +13,8 @@ from pydantic import BaseModel, ValidationError
 
 import db
 import llm
-from checks import all_read
-from fields import Invoice, extract
+from checks import all_read, check
+from fields import Invoice, Item, extract
 from ocr import load_ocr, read
 
 MAX_BYTES = 10 * 1024 * 1024
@@ -58,6 +58,10 @@ def read_upload(data):
         return read(app.state.ocr, np.array(photo)[:, :, ::-1])
 
 
+def failures(invoice, sources):
+    return sum(not c.passed for c in check(invoice, sources))
+
+
 def understand(lines):
     """Find the fields with our own rules, and ask the LLM only if they leave gaps."""
     invoice, sources = extract(lines)
@@ -67,8 +71,8 @@ def understand(lines):
         ai_invoice, ai_sources = llm.find_fields(lines, invoice.supply_state)
     except llm.Unavailable as error:
         return invoice, sources, f"Some fields were not found, and the AI helper could not be used: {error}"
-    if len(ai_sources) <= len(sources):
-        return invoice, sources, "Some fields were not found, and the AI helper did not find more"
+    if failures(ai_invoice, ai_sources) >= failures(invoice, sources):
+        return invoice, sources, "Some fields were not found, and the AI helper did no better"
     # Always reviewed: sums prove amounts, but nothing proves the AI chose the right date or number.
     return ai_invoice, ai_sources, "AI helped find these fields. Compare them with the page"
 
@@ -129,6 +133,15 @@ def set_field(values, field, value):
     raise HTTPException(422, f"Unknown field: {field}")
 
 
+def drop_empty_items(invoice, sources):
+    """Clearing every value in a row removes it. Later rows move up, along with where they were read from."""
+    kept = [i for i, item in enumerate(invoice.items) if any(value is not None for _, value in item)]
+    moved = {f: s for f, s in sources.items() if not f.startswith("items.")}
+    for new, old in enumerate(kept):
+        moved |= {f"items.{new}.{f}": sources[f"items.{old}.{f}"] for f in Item.model_fields if f"items.{old}.{f}" in sources}
+    return invoice.model_copy(update={"items": [invoice.items[i] for i in kept]}), moved
+
+
 @app.patch("/invoices/{invoice_id}")
 def correct(invoice_id: int, changes: dict[str, str | None]):
     """A person's corrections. Checks run again, but approving stays a separate step."""
@@ -148,8 +161,9 @@ def correct(invoice_id: int, changes: dict[str, str | None]):
         except ValidationError as error:
             wrong = ", ".join(".".join(map(str, e["loc"])) for e in error.errors())
             raise HTTPException(422, f"Not a valid value for: {wrong}") from error
+        invoice, sources = drop_empty_items(invoice, record["sources"])
         confirmed = {e["field"] for e in record["history"] if e["action"] == "corrected"} | changes.keys()
-        db.save(conn, invoice_id, invoice, record["sources"], confirmed, record["note"])
+        db.save(conn, invoice_id, invoice, sources, confirmed, record["note"])
         return db.load(conn, invoice_id)
 
 

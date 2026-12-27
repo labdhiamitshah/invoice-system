@@ -70,6 +70,13 @@ def test_bad_correction_changes_nothing(client, send):
     assert client.get("/invoices/1").json() == before
 
 
+def test_remove_item(client, send):
+    before = send("2_wrong_total")
+    after = client.patch("/invoices/1", json={f"items.0.{f}": None for f in ("name", "quantity", "rate", "amount")}).json()
+    assert [i["name"] for i in after["invoice"]["items"]] == ["Desk lamp"]
+    assert after["sources"]["items.0.rate"] == before["sources"]["items.1.rate"] and "items.1.rate" not in after["sources"]
+
+
 def test_rejected_invoice_can_be_sent_again(client, send):
     send("3_bad_photo")
     client.post("/invoices/1/decision", json={"status": "rejected"})
@@ -118,7 +125,7 @@ def test_worse_ai_answer_is_ignored(client, send, monkeypatch):
     from fields import Invoice
     monkeypatch.setattr(api.llm, "find_fields", lambda *args: (Invoice(), {}))
     held = send("6_new_layout")
-    assert held["invoice"]["vendor"] == "Konkan Hardware Stores" and "did not find more" in held["note"]
+    assert held["invoice"]["vendor"] == "Konkan Hardware Stores" and "did no better" in held["note"]
 
 
 def test_ai_helped_invoice_still_needs_a_person(client, send, lines, monkeypatch):

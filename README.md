@@ -2,17 +2,25 @@
 
 Reads GST invoices with OCR, checks the details with code, and sends doubtful ones to a person.
 
-**Status:** OCR, field finding, checks and the API work on this computer. The website comes next.
+**Status:** everything works on this computer. It is not online yet.
 
 ## Run it
 
-Needs Python 3.12. The first run downloads the OCR models. OCR runs on this computer.
+Needs Python 3.12 and Node 20.9 or newer. The first run downloads the OCR models. OCR runs on this computer.
 
 ```bash
 python3.12 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python dev.py          # API at http://127.0.0.1:8000/docs, with its own Postgres in .data/
 .venv/bin/python -m pytest -q    # tests, no OCR models needed
+```
+
+In a second terminal, start the website, then open http://localhost:3000:
+
+```bash
+cd web
+npm install
+npm run dev
 ```
 
 Set `DATABASE_URL` to use another Postgres. There is no login yet, so don't put the API online.
@@ -48,6 +56,7 @@ cp .env.example .env.local       # then put your key in .env.local
 | `checks.py` | Rules that decide: approve, or send to a person |
 | `db.py` | Postgres tables and queries |
 | `app.py` | Upload, list, correct, approve and reject |
+| `web/` | The website: list, review and upload screens |
 
 ## Known limits
 

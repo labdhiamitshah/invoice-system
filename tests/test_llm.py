@@ -40,6 +40,12 @@ def test_new_layout(lines, reply):
     assert len(calls) == 1 and all(m.endswith(":free") for m in calls[0]["models"])
 
 
+def test_pointing_at_a_label_uses_the_amount_beside_it(lines, reply):
+    reply(content=json.dumps(ANSWER | {"igst": 34, "total": 35}))
+    invoice, sources = llm.find_fields(lines("6_new_layout"))
+    assert (invoice.igst, invoice.total) == (756, 4956) and sources["igst"].text == "756.00"
+
+
 def test_wrong_pointers_are_caught(lines, reply):
     reply(content=json.dumps(ANSWER | {"total": 32, "number": 999, "vendor_gstin": 1}))
     invoice, sources = llm.find_fields(lines("6_new_layout"))
