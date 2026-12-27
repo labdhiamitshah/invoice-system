@@ -2,7 +2,21 @@
 
 Reads GST invoices with OCR, checks the details with code, and sends doubtful ones to a person.
 
-**Status:** just started. Only the sample invoices exist so far.
+**Status:** OCR works and its accuracy is measured. Finding fields, checks, backend and website come next.
+
+## Run it
+
+Needs Python 3.12. The first run downloads the OCR models. No API key is needed.
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python ocr.py          # straighten each page, then read it
+.venv/bin/python ocr.py --raw    # read without straightening, for comparison
+.venv/bin/python score.py        # compare both with samples/truth.json
+```
+
+`results/` holds the text, confidence scores and pictures with boxes drawn.
 
 ## Planned flow
 
@@ -25,3 +39,6 @@ Everything in `samples/` is fictional.
 | `3_bad_photo.png` | Tilted, blurry and in shadow |
 | `4_duplicate.png` | Same vendor and invoice number as the first |
 | `5_wrong_tax_type.png` | CGST + SGST on a sale between states |
+
+`samples/hard/` has six rougher photos made from these: tilted, sideways, upside down and blurry.
+`samples/truth.json` holds the correct answers.

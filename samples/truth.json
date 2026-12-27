@@ -1,0 +1,155 @@
+{
+  "1_clean": {
+    "vendor": "Sharma Traders",
+    "gstin": "27BBBBB0000B1ZT",
+    "number": "ST/26-27/0148",
+    "date": "04 Dec 2026",
+    "buyer": "Demo Retail Pvt Ltd",
+    "buyer_gstin": "27AAAAA0000A1Z2",
+    "items": [
+      {
+        "name": "A4 paper (ream)",
+        "quantity": "20",
+        "rate": "250.00",
+        "amount": "5,000.00"
+      },
+      {
+        "name": "Printer toner",
+        "quantity": "2",
+        "rate": "3,500.00",
+        "amount": "7,000.00"
+      },
+      {
+        "name": "Box files",
+        "quantity": "50",
+        "rate": "40.00",
+        "amount": "2,000.00"
+      }
+    ],
+    "taxable": "14,000.00",
+    "cgst": "1,260.00",
+    "sgst": "1,260.00",
+    "igst": null,
+    "total": "16,520.00"
+  },
+  "2_wrong_total": {
+    "vendor": "Nilgiri Office Supplies",
+    "gstin": "29CCCCC0000C1ZG",
+    "number": "NOS-2093",
+    "date": "09 Dec 2026",
+    "buyer": "Demo Retail Pvt Ltd",
+    "buyer_gstin": "27AAAAA0000A1Z2",
+    "items": [
+      {
+        "name": "Office chair",
+        "quantity": "3",
+        "rate": "4,500.00",
+        "amount": "13,500.00"
+      },
+      {
+        "name": "Desk lamp",
+        "quantity": "5",
+        "rate": "800.00",
+        "amount": "4,000.00"
+      }
+    ],
+    "taxable": "17,500.00",
+    "cgst": null,
+    "sgst": null,
+    "igst": "3,150.00",
+    "total": "26,050.00"
+  },
+  "3_bad_photo": {
+    "vendor": "Patel Packaging",
+    "gstin": "24DDDDD0000D1ZH",
+    "number": "PP/781",
+    "date": "11 Dec 2026",
+    "buyer": "Demo Retail Pvt Ltd",
+    "buyer_gstin": "27AAAAA0000A1Z2",
+    "items": [
+      {
+        "name": "Carton box",
+        "quantity": "200",
+        "rate": "18.00",
+        "amount": "3,600.00"
+      },
+      {
+        "name": "Packing tape",
+        "quantity": "24",
+        "rate": "45.00",
+        "amount": "1,080.00"
+      },
+      {
+        "name": "Bubble wrap roll",
+        "quantity": "4",
+        "rate": "650.00",
+        "amount": "2,600.00"
+      }
+    ],
+    "taxable": "7,280.00",
+    "cgst": null,
+    "sgst": null,
+    "igst": "1,310.40",
+    "total": "8,590.40"
+  },
+  "4_duplicate": {
+    "vendor": "Sharma Traders",
+    "gstin": "27BBBBB0000B1ZT",
+    "number": "ST/26-27/0148",
+    "date": "18 Dec 2026",
+    "buyer": "Demo Retail Pvt Ltd",
+    "buyer_gstin": "27AAAAA0000A1Z2",
+    "items": [
+      {
+        "name": "A4 paper (ream)",
+        "quantity": "20",
+        "rate": "250.00",
+        "amount": "5,000.00"
+      },
+      {
+        "name": "Printer toner",
+        "quantity": "2",
+        "rate": "3,500.00",
+        "amount": "7,000.00"
+      },
+      {
+        "name": "Box files",
+        "quantity": "50",
+        "rate": "40.00",
+        "amount": "2,000.00"
+      }
+    ],
+    "taxable": "14,000.00",
+    "cgst": "1,260.00",
+    "sgst": "1,260.00",
+    "igst": null,
+    "total": "16,520.00"
+  },
+  "5_wrong_tax_type": {
+    "vendor": "Capital Electricals",
+    "gstin": "07EEEEE0000E1Z4",
+    "number": "CE-0562",
+    "date": "15 Dec 2026",
+    "buyer": "Demo Retail Pvt Ltd",
+    "buyer_gstin": "27AAAAA0000A1Z2",
+    "items": [
+      {
+        "name": "LED panel light",
+        "quantity": "10",
+        "rate": "1,200.00",
+        "amount": "12,000.00"
+      },
+      {
+        "name": "Extension board",
+        "quantity": "8",
+        "rate": "500.00",
+        "amount": "4,000.00"
+      }
+    ],
+    "taxable": "16,000.00",
+    "cgst": "1,440.00",
+    "sgst": "1,440.00",
+    "igst": null,
+    "total": "18,880.00"
+  }
+}
