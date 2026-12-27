@@ -182,7 +182,7 @@ def extract(lines):
                 invoice.items.append(item)
 
     for field, pattern in (("taxable", taxable_label), ("cgst", r"cgst"), ("sgst", r"sgst"), ("igst", r"[i1l]gst"), ("total", r"(grand )?total")):
-        text, word = labelled([w for w in words if w.y >= table_end - 5], pattern + r"(\W*\d+(\.\d+)?\W*%)?")
+        text, word = labelled([w for w in words if w.y >= table_end - 0.5 * w.height], pattern + r"(\W*\d+(\.\d+)?\W*%)?")
         if text:
             setattr(invoice, field, keep(field, parse_amount(text), word))
     return invoice, sources

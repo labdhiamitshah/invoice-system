@@ -21,6 +21,11 @@ def load_ocr(straighten=True):
         use_doc_orientation_classify=straighten,  # fixes sideways and upside-down pages
         use_doc_unwarping=False,  # tried on the samples: no better
         use_textline_orientation=False,
+        # Find text on a page shrunk to 960 px; reading it still uses full detail. Without this, a phone photo
+        # took 11 GB of memory and 37 seconds. With it, under 2 GB and 4 seconds, and no less accurate on the samples.
+        text_det_limit_type="max",
+        text_det_limit_side_len=960,
+        text_recognition_batch_size=1,
         cpu_threads=4,
     )
 

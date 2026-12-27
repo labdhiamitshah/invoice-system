@@ -61,6 +61,7 @@ cp .env.example .env.local       # then put your key in .env.local
 ## Known limits
 
 - One-page invoices only.
+- The API needs about 2 GB of memory, nearly all of it for OCR.
 - Fields are found by their labels and positions. Layouts unlike the samples need the AI helper, or go to review with gaps.
 - The accuracy figures come from fictional invoices with nearly the same layout.
 

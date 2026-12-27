@@ -24,10 +24,10 @@ Status = Literal["needs_review", "approved", "rejected"]
 
 @asynccontextmanager
 async def lifespan(app):
-    with db.connect() as conn:
-        conn.execute(db.SCHEMA)
+    db.start()
     app.state.ocr, app.state.ocr_lock = load_ocr(), Lock()
     yield
+    db.pool.close()
 
 
 app = FastAPI(title="Invoice System", lifespan=lifespan)
@@ -92,11 +92,11 @@ def upload(file: UploadFile):
         page, lines = read_upload(data)
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
-    png = BytesIO()
-    page.save(png, "PNG")
+    jpeg = BytesIO()
+    page.save(jpeg, "JPEG", quality=85)
     invoice, sources, note = understand(lines)
     with db.connect() as conn:
-        return db.load(conn, db.create(conn, file.filename or "invoice", data, png.getvalue(), invoice, sources, note))
+        return db.load(conn, db.create(conn, file.filename or "invoice", data, jpeg.getvalue(), invoice, sources, note))
 
 
 @app.get("/invoices")
@@ -115,7 +115,7 @@ def get_invoice(invoice_id: int):
 def get_page(invoice_id: int):
     with db.connect() as conn:
         row = found(conn.execute("SELECT page FROM invoices WHERE id = %s", (invoice_id,)).fetchone())
-    return Response(row["page"], media_type="image/png")
+    return Response(row["page"], media_type="image/jpeg")
 
 
 def set_field(values, field, value):

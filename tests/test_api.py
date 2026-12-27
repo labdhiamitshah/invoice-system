@@ -45,7 +45,7 @@ def test_good_approved_duplicate_held(client, send):
     assert second["status"] == "needs_review"
     assert client.get("/invoices").json()[0]["problems"] == ["Same vendor and invoice number as invoice 1"]
     assert [i["id"] for i in client.get("/invoices?status=approved").json()] == [1]
-    assert client.get("/invoices/1/page").content.startswith(b"\x89PNG")
+    assert client.get("/invoices/1/page").content.startswith(b"\xff\xd8")
 
 
 def test_correct_then_approve(client, send):

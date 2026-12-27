@@ -40,6 +40,10 @@ def test_clean_invoice_passes(lines):
     assert not failed(lines("1_clean")) and "items.2.rate" in sources
 
 
+def test_large_photo_reads_the_same(lines):
+    assert extract(lines("1_clean__large_photo"))[0] == extract(lines("1_clean"))[0]
+
+
 def test_misread_rupee_is_suggested_not_applied(lines):
     problems = failed(lines("2_wrong_total"))
     assert problems["Items add up"].suggestions == {"items.1.rate": "800.00", "taxable": "17500.00"}

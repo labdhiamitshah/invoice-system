@@ -1,9 +1,9 @@
 """Everything that touches Postgres."""
 import os
 
-import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
+from psycopg_pool import ConnectionPool
 
 from checks import Check, check
 from fields import Invoice, Source
@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS invoices (
     status        TEXT NOT NULL CHECK (status IN ('needs_review', 'approved', 'rejected')),
     filename      TEXT NOT NULL,
     original      BYTEA NOT NULL,  -- shortcut: files live in Postgres, move to file storage when the database gets large
-    page          BYTEA NOT NULL,  -- the upright PNG that OCR read, so boxes line up
+    page          BYTEA NOT NULL,  -- the upright JPEG that OCR read, so boxes line up
     sources       JSONB NOT NULL DEFAULT '{}',
     checks        JSONB NOT NULL DEFAULT '[]',
     note          TEXT,  -- set when the AI helper was needed
@@ -52,13 +52,30 @@ CREATE TABLE IF NOT EXISTS events (
     old_value  TEXT,
     new_value  TEXT
 );
+-- Supabase can serve public tables to anyone holding its public key. With no policies, this blocks that; our own login still works.
+ALTER TABLE invoices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE events ENABLE ROW LEVEL SECURITY;
 """
 FIELDS = [f for f in Invoice.model_fields if f != "items"]
 
 
+pool = None
+
+
+def start():
+    """Open a few connections to reuse, because a new one to a hosted database takes over a second."""
+    global pool
+    pool = ConnectionPool(
+        os.environ["DATABASE_URL"], min_size=1, max_size=5, kwargs={"row_factory": dict_row}, check=ConnectionPool.check_connection, open=True
+    )
+    with connect() as conn:
+        conn.execute(SCHEMA)
+
+
 def connect():
     """One transaction: commits when the `with` block ends, rolls back on an error."""
-    return psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row)
+    return pool.connection()
 
 
 def add_event(conn, invoice_id, actor, action, field=None, old=None, new=None):
