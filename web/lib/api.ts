@@ -30,9 +30,30 @@ export const login = (password: string) => send<null>("/login", json("POST", { p
 
 export const logout = () => send<null>("/logout", { method: "POST" });
 
-export function uploadInvoice(file: File) {
+const MAX_BYTES = 4 * 1024 * 1024; // Vercel refuses requests over 4.5 MB
+
+/** Phone photos are often too big to send, so make them smaller. Text stays readable at this size. */
+async function shrink(file: File): Promise<Blob> {
+  if (file.size <= MAX_BYTES) return file;
+  if (!file.type.startsWith("image/")) throw new Error("This PDF is over 4 MB. Try a photo or a smaller PDF.");
+  const picture = await createImageBitmap(file).catch(() => {
+    throw new Error("Upload a PDF, JPEG, PNG or WebP file.");
+  });
+  for (const longest of [3500, 2500]) {
+    const scale = Math.min(1, longest / Math.max(picture.width, picture.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = picture.width * scale;
+    canvas.height = picture.height * scale;
+    canvas.getContext("2d")!.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    const smaller = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+    if (smaller && smaller.size <= MAX_BYTES) return smaller;
+  }
+  throw new Error("This picture is too large. Try a smaller one.");
+}
+
+export async function uploadInvoice(file: File) {
   const body = new FormData();
-  body.append("file", file);
+  body.append("file", await shrink(file), file.name);
   return send("/invoices", { method: "POST", body });
 }
 

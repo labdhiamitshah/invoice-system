@@ -19,7 +19,7 @@ def bank_check(record):
 
 
 def approve(client, id, **more):
-    return client.post(f"/invoices/{id}/decision", json={"status": "approved", **more})
+    return client.post(f"/api/invoices/{id}/decision", json={"status": "approved", **more})
 
 
 def test_changed_account_is_stopped(client, send):
@@ -40,13 +40,13 @@ def test_waiting_invoice_learns_from_a_later_approval(client, send):
     send("9_changed_bank_account")  # the fraud arrives first, so there is nothing to compare it with
     send("7_first_bank_account")
     approve(client, 2)
-    assert bank_check(client.get("/invoices/1").json())["level"] == "alarm"
+    assert bank_check(client.get("/api/invoices/1").json())["level"] == "alarm"
     assert approve(client, 1).status_code == 409
 
 
 def test_rejected_account_is_never_trusted(client, send):
     send("9_changed_bank_account")
-    client.post("/invoices/1/decision", json={"status": "rejected"})
+    client.post("/api/invoices/1/decision", json={"status": "rejected"})
     assert bank_check(send("7_first_bank_account"))["level"] == "ask"
 
 

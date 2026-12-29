@@ -72,7 +72,7 @@ def start():
     """Open a few connections to reuse, because a new one to a hosted database takes over a second."""
     global pool
     pool = ConnectionPool(
-        os.environ["DATABASE_URL"], min_size=1, max_size=5, kwargs={"row_factory": dict_row}, check=ConnectionPool.check_connection, open=True
+        os.environ["DATABASE_URL"], min_size=1, max_size=3, kwargs={"row_factory": dict_row}, check=ConnectionPool.check_connection, open=True
     )
     with connect() as conn:
         conn.execute(SCHEMA)

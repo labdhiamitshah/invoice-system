@@ -1,6 +1,7 @@
 """The invoice API. Start with: python dev.py"""
 import tempfile
 from contextlib import asynccontextmanager
+from functools import cache
 from io import BytesIO
 from threading import Lock
 from typing import Literal
@@ -24,11 +25,14 @@ MAX_PIXELS = 40_000_000
 Status = Literal["needs_review", "approved", "rejected"]
 
 
+ocr_lock = Lock()  # one model, one page at a time
+ocr_model = cache(load_ocr)  # loaded for the first upload, so the other pages open quickly
+
+
 @asynccontextmanager
 async def lifespan(app):
     auth.password()  # refuse to start unprotected
     db.start()
-    app.state.ocr, app.state.ocr_lock = load_ocr(), Lock()
     yield
     db.pool.close()
 
@@ -47,10 +51,10 @@ def read_upload(data):
             raise ValueError("This PDF could not be opened.") from error
         if pages != 1:
             raise ValueError("Only one-page invoices are supported for now.")
-        with tempfile.NamedTemporaryFile(suffix=".pdf") as file, app.state.ocr_lock:
+        with tempfile.NamedTemporaryFile(suffix=".pdf") as file, ocr_lock:
             file.write(data)
             file.flush()
-            return read(app.state.ocr, file.name)
+            return read(ocr_model(), file.name)
     try:
         photo = Image.open(BytesIO(data), formats=("JPEG", "PNG", "WEBP"))
         if photo.width * photo.height > MAX_PIXELS:
@@ -58,8 +62,8 @@ def read_upload(data):
         photo = ImageOps.exif_transpose(photo).convert("RGB")  # phones store rotation separately
     except (OSError, SyntaxError, Image.DecompressionBombError) as error:
         raise ValueError("Upload a PDF, JPEG, PNG or WebP file.") from error
-    with app.state.ocr_lock:  # one model, one page at a time
-        return read(app.state.ocr, np.array(photo)[:, :, ::-1])
+    with ocr_lock:
+        return read(ocr_model(), np.array(photo)[:, :, ::-1])
 
 
 def failures(invoice, sources):
@@ -192,5 +196,5 @@ def decide(invoice_id: int, decision: Decision):
         return db.load(conn, invoice_id)
 
 
-app.include_router(auth.router)
-app.include_router(invoices)
+app.include_router(auth.router, prefix="/api")
+app.include_router(invoices, prefix="/api")

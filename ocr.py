@@ -9,7 +9,6 @@ import json
 import sys
 from pathlib import Path
 
-from paddleocr import PaddleOCR
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
@@ -17,7 +16,10 @@ LOW_CONFIDENCE = 0.95
 
 
 def load_ocr(straighten=True):
+    from paddleocr import PaddleOCR  # slow to import, so only when a page needs reading
+
     return PaddleOCR(
+        engine="onnxruntime",  # same accuracy as Paddle's own engine here, faster, and far smaller to install
         use_doc_orientation_classify=straighten,  # fixes sideways and upside-down pages
         use_doc_unwarping=False,  # tried on the samples: no better
         use_textline_orientation=False,
@@ -26,7 +28,6 @@ def load_ocr(straighten=True):
         text_det_limit_type="max",
         text_det_limit_side_len=960,
         text_recognition_batch_size=1,
-        cpu_threads=4,
     )
 
 

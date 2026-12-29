@@ -38,6 +38,12 @@ is sent to OpenRouter and the model's provider. Without a key, or when the free 
 .venv/bin/python llm.py tests/ocr/6_new_layout.json   # try it, using one request
 ```
 
+## Put it online
+
+`vercel.json` runs the website and the API as two services in one Vercel project. The API runs from the `Dockerfile`, which has
+the OCR models packed in. Set `DATABASE_URL`, `APP_PASSWORD` and `OPENROUTER_API_KEY` in the Vercel project first. Vercel refuses
+uploads over 4.5 MB, so the website shrinks large photos before sending them.
+
 ## Measure it
 
 ```bash
@@ -64,7 +70,7 @@ is sent to OpenRouter and the model's provider. Without a key, or when the free 
 ## Known limits
 
 - One-page invoices only.
-- The API needs about 2 GB of memory, nearly all of it for OCR.
+- The API needs about 1.2 GB of memory, nearly all of it for OCR.
 - Fields are found by their labels and positions. Layouts unlike the samples need the AI helper, or go to review with gaps.
 - The accuracy figures come from fictional invoices with nearly the same layout.
 

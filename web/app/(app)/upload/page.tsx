@@ -8,8 +8,6 @@ import { StatusChip } from "@/components/StatusChip";
 import { uploadInvoice } from "@/lib/api";
 import type { InvoiceRecord } from "@/lib/types";
 
-const MAX_BYTES = 10 * 1024 * 1024; // same limit as app.py
-
 type Job = { name: string; state: "waiting" | "reading" | "done" | "failed"; record?: InvoiceRecord; error?: string };
 
 export default function Upload() {
@@ -27,7 +25,6 @@ export default function Upload() {
     for (const [i, file] of files.entries()) { // one at a time, as the server reads one page at a time
       update(i, { state: "reading" });
       try {
-        if (file.size > MAX_BYTES) throw new Error("The file is over 10 MB.");
         const record = await uploadInvoice(file);
         if (files.length === 1) return router.push(`/invoices/${record.id}`);
         update(i, { state: "done", record });
@@ -56,7 +53,7 @@ export default function Upload() {
       >
         <Icon name="upload" size={36} />
         <strong>Drop invoices here</strong>
-        <p>PDF, JPEG, PNG or WebP. One page each, up to 10 MB.</p>
+        <p>PDF, JPEG, PNG or WebP. One page each. PDFs up to 4 MB.</p>
         <input
           id="file"
           type="file"
