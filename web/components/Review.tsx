@@ -199,8 +199,8 @@ export function Review({ initial, queue }: { initial: InvoiceRecord; queue: numb
                   {e.action === "corrected"
                     ? `${fieldLabel(e.field!)} changed from ${e.old_value ?? "empty"} to ${e.new_value ?? "empty"}`
                     : `${e.action === "needs_review" ? (e.actor === "system" ? "Sent to review" : "Reopened") : STATUS_LABEL[e.action]} ${e.actor === "system" ? "automatically" : "by a person"}${e.new_value ? `. ${e.new_value}` : ""}`}
-                  <time dateTime={e.at} suppressHydrationWarning>
-                    {new Date(e.at).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                  <time dateTime={e.at}>
+                    {new Date(e.at).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}
                   </time>
                 </li>
               ))}
