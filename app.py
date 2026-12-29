@@ -7,10 +7,11 @@ from typing import Literal
 
 import numpy as np
 import pypdfium2
-from fastapi import FastAPI, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Response, UploadFile
 from PIL import Image, ImageOps
 from pydantic import BaseModel, ValidationError
 
+import auth
 import db
 import llm
 from checks import all_read, check
@@ -24,6 +25,7 @@ Status = Literal["needs_review", "approved", "rejected"]
 
 @asynccontextmanager
 async def lifespan(app):
+    auth.password()  # refuse to start unprotected
     db.start()
     app.state.ocr, app.state.ocr_lock = load_ocr(), Lock()
     yield
@@ -31,6 +33,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Invoice System", lifespan=lifespan)
+invoices = APIRouter(dependencies=[Depends(auth.require_login)])
 
 
 def read_upload(data):
@@ -83,7 +86,7 @@ def found(record):
     return record
 
 
-@app.post("/invoices", status_code=201)
+@invoices.post("/invoices", status_code=201)
 def upload(file: UploadFile):
     data = file.file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
@@ -99,19 +102,19 @@ def upload(file: UploadFile):
         return db.load(conn, db.create(conn, file.filename or "invoice", data, jpeg.getvalue(), invoice, sources, note))
 
 
-@app.get("/invoices")
+@invoices.get("/invoices")
 def list_invoices(status: Status | None = None):
     with db.connect() as conn:
         return db.recent(conn, status)
 
 
-@app.get("/invoices/{invoice_id}")
+@invoices.get("/invoices/{invoice_id}")
 def get_invoice(invoice_id: int):
     with db.connect() as conn:
         return found(db.load(conn, invoice_id))
 
 
-@app.get("/invoices/{invoice_id}/page")
+@invoices.get("/invoices/{invoice_id}/page")
 def get_page(invoice_id: int):
     with db.connect() as conn:
         row = found(conn.execute("SELECT page FROM invoices WHERE id = %s", (invoice_id,)).fetchone())
@@ -142,7 +145,7 @@ def drop_empty_items(invoice, sources):
     return invoice.model_copy(update={"items": [invoice.items[i] for i in kept]}), moved
 
 
-@app.patch("/invoices/{invoice_id}")
+@invoices.patch("/invoices/{invoice_id}")
 def correct(invoice_id: int, changes: dict[str, str | None]):
     """A person's corrections. Checks run again, but approving stays a separate step."""
     with db.connect() as conn:
@@ -171,7 +174,7 @@ class Decision(BaseModel):
     status: Status
 
 
-@app.post("/invoices/{invoice_id}/decision")
+@invoices.post("/invoices/{invoice_id}/decision")
 def decide(invoice_id: int, decision: Decision):
     """Approve, reject or reopen. A person may approve despite a failed check; the history records it."""
     with db.connect() as conn:
@@ -180,3 +183,7 @@ def decide(invoice_id: int, decision: Decision):
             raise HTTPException(409, f"This invoice is already {record['status'].replace('_', ' ')}.")
         db.set_status(conn, invoice_id, decision.status, "person")
         return db.load(conn, invoice_id)
+
+
+app.include_router(auth.router)
+app.include_router(invoices)

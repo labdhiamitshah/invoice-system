@@ -9,6 +9,7 @@ export type InvoiceRow = {
   invoice_date: string | null;
   total: string | number | null;
   problems: string[];
+  untouched: boolean; // no person has changed or decided it
 };
 
 export type ItemField = "name" | "quantity" | "rate" | "amount";

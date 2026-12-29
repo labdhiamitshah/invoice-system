@@ -11,6 +11,7 @@ Needs Python 3.12 and Node 20.9 or newer. The first run downloads the OCR models
 ```bash
 python3.12 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
+cp .env.example .env.local       # then set APP_PASSWORD, which opens the website
 .venv/bin/python dev.py          # API at http://127.0.0.1:8000/docs, with its own Postgres in .data/
 .venv/bin/python -m pytest -q    # tests, no OCR models needed
 ```
@@ -23,7 +24,7 @@ npm install
 npm run dev
 ```
 
-Set `DATABASE_URL` to use another Postgres. There is no login yet, so don't put the API online.
+Set `DATABASE_URL` in `.env.local` to use another Postgres, such as Supabase.
 
 ### Optional: AI help for new layouts
 
@@ -32,7 +33,7 @@ points at text that OCR read, so it can't invent a value, and a person always re
 is sent to OpenRouter and the model's provider. Without a key, or when the free limit runs out, the invoice simply goes to review.
 
 ```bash
-cp .env.example .env.local       # then put your key in .env.local
+# first put your key in .env.local
 .venv/bin/python llm.py          # shows today's free requests, without using one
 .venv/bin/python llm.py tests/ocr/6_new_layout.json   # try it, using one request
 ```
@@ -55,6 +56,7 @@ cp .env.example .env.local       # then put your key in .env.local
 | `llm.py` | Finds the fields with AI when `fields.py` can't |
 | `checks.py` | Rules that decide: approve, or send to a person |
 | `db.py` | Postgres tables and queries |
+| `auth.py` | The shared-password login |
 | `app.py` | Upload, list, correct, approve and reject |
 | `web/` | The website: list, review and upload screens |
 

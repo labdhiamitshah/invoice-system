@@ -152,7 +152,8 @@ def recent(conn, status=None):
     # shortcut: newest 200 only, add paging when a company has more to look through
     return conn.execute(
         """SELECT id, created_at, status, vendor, number, invoice_date, total,
-                  (SELECT coalesce(json_agg(c ->> 'problem'), '[]') FROM jsonb_array_elements(checks) c WHERE NOT (c ->> 'passed')::bool) AS problems
+                  (SELECT coalesce(json_agg(c ->> 'problem'), '[]') FROM jsonb_array_elements(checks) c WHERE NOT (c ->> 'passed')::bool) AS problems,
+                  NOT EXISTS (SELECT FROM events WHERE invoice_id = invoices.id AND actor = 'person') AS untouched
            FROM invoices WHERE %(status)s::text IS NULL OR status = %(status)s ORDER BY id DESC LIMIT 200""",
         {"status": status},
     ).fetchall()

@@ -20,10 +20,12 @@ def database(tmp_path_factory):
 @pytest.fixture
 def client(database, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", database)
+    monkeypatch.setenv("APP_PASSWORD", "correct horse")
     monkeypatch.setattr(api, "load_ocr", lambda: None)
     with TestClient(api.app) as client:
         with db.connect() as conn:
             conn.execute("TRUNCATE invoices RESTART IDENTITY CASCADE")
+        assert client.post("/login", json={"password": "correct horse"}).status_code == 204
         yield client
 
 
@@ -41,6 +43,7 @@ def send(client, lines, monkeypatch):
 
 def test_good_approved_duplicate_held(client, send):
     first, second = send("1_clean"), send("4_duplicate")
+    assert client.get("/invoices").json()[1]["untouched"] is True
     assert first["status"] == "approved" and len(first["invoice"]["items"]) == 3
     assert second["status"] == "needs_review"
     assert client.get("/invoices").json()[0]["problems"] == ["Same vendor and invoice number as invoice 1"]
@@ -60,6 +63,7 @@ def test_correct_then_approve(client, send):
         ("person", "approved", None, None),
     ]
     assert client.patch("/invoices/1", json={"total": "1"}).status_code == 409
+    assert client.get("/invoices").json()[0]["untouched"] is False
     assert client.post("/invoices/1/decision", json={"status": "rejected"}).status_code == 409
 
 

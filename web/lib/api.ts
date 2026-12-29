@@ -1,6 +1,11 @@
 import type { InvoiceRecord, Status } from "./types";
 
-async function send(path: string, init: RequestInit): Promise<InvoiceRecord> {
+/** Reload fully when logging in or out, so no page from the other state stays in memory. */
+export function restart(path: "/" | "/login") {
+  location.assign(path);
+}
+
+async function send<T = InvoiceRecord>(path: string, init: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api${path}`, init);
@@ -8,6 +13,7 @@ async function send(path: string, init: RequestInit): Promise<InvoiceRecord> {
     throw new Error("Could not connect. Check your connection and try again.");
   }
   const body = await response.json().catch(() => null);
+  if (response.status === 401 && path !== "/login") restart("/login"); // the session ran out
   if (!response.ok) {
     throw new Error(typeof body?.detail === "string" ? body.detail : "The invoice service did not answer. Try again in a moment.");
   }
@@ -19,6 +25,10 @@ const json = (method: string, body: unknown) => ({
   headers: { "content-type": "application/json" },
   body: JSON.stringify(body),
 });
+
+export const login = (password: string) => send<null>("/login", json("POST", { password }));
+
+export const logout = () => send<null>("/logout", { method: "POST" });
 
 export function uploadInvoice(file: File) {
   const body = new FormData();
