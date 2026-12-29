@@ -62,9 +62,10 @@ button:disabled { cursor: not-allowed; }
 .button:disabled, .iconbutton:disabled { opacity: 0.5; }
 .iconbutton { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; color: var(--muted); }
 .iconbutton:hover:not(:disabled) { background: var(--ground); color: var(--ink); }
-input:not([type="file"]) { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 8px; background: #fff; }
+input:not([type="file"], [type="checkbox"]) { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 8px; background: #fff; }
 input:focus { border-color: var(--blue); }
 input:read-only:not([type="file"]) { border-color: var(--line); background: var(--ground); }
+input.alarmed { border-color: var(--red); background: var(--red-soft); }
 input.doubtful { border-color: var(--amber-line); background: var(--amber-soft); }
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 8px; border-radius: 99px; font-size: 13px; font-weight: 650; white-space: nowrap; }
 .chip.needs_review { background: var(--amber-soft); color: var(--amber); }
@@ -137,14 +138,17 @@ thead th { font-size: 13px; font-weight: 600; color: var(--muted); }
 .box { position: absolute; padding: 0; border: 0; border-radius: 3px; background: rgb(37 70 224 / 9%); outline: 1px solid rgb(37 70 224 / 40%); outline-offset: 1px; }
 .box:hover { background: rgb(37 70 224 / 20%); }
 .box.doubtful { background: rgb(234 163 60 / 22%); outline: 2px solid #c97a10; }
+.box.alarmed { background: rgb(176 41 29 / 18%); outline: 3px solid var(--red); outline-offset: 2px; }
 .box.active { background: rgb(37 70 224 / 18%); outline: 3px solid var(--blue); outline-offset: 2px; }
 .panel { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: #fff; }
 .details { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 24px; }
 .verdict { padding: 14px 16px; border-radius: 10px; display: flex; flex-direction: column; gap: 12px; }
 .verdict.review { background: var(--amber-soft); }
+.verdict.alarm { background: var(--red-soft); outline: 2px solid var(--red); outline-offset: -2px; }
 .verdict.clear { background: var(--green-soft); }
 .verdict h2 { display: flex; align-items: center; gap: 8px; }
 .verdict.review h2 { color: var(--amber); }
+.verdict.alarm h2 { color: var(--red); }
 .verdict.clear h2 { color: var(--green); }
 .problem { display: flex; flex-direction: column; gap: 8px; }
 .problem + .problem { padding-top: 12px; border-top: 1px solid #f0d6a8; }
@@ -153,7 +157,8 @@ thead th { font-size: 13px; font-weight: 600; color: var(--muted); }
 .fix s { color: var(--red); }
 .fix em { margin-left: auto; color: var(--blue); font-style: normal; font-weight: 650; }
 summary { width: fit-content; padding: 4px 0; cursor: pointer; font-weight: 600; color: var(--muted); }
-.verdict li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.verdict li { display: flex; align-items: flex-start; gap: 8px; padding: 3px 0; }
+.verdict li .icon { margin-top: 3px; }
 .verdict li .icon { color: var(--green); }
 form { display: flex; flex-direction: column; gap: 24px; }
 legend { padding: 0 0 10px; font-size: 16px; font-weight: 700; }
@@ -172,6 +177,8 @@ legend { padding: 0 0 10px; font-size: 16px; font-weight: 700; }
 .history time { flex: none; font-size: 13px; color: var(--muted); }
 .decision { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--line); }
 .decision .button { flex: 1; padding: 0 8px; white-space: nowrap; }
+.confirm { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; font-weight: 600; cursor: pointer; }
+.confirm input { flex: none; width: 20px; height: 20px; accent-color: var(--red); }
 .decision .error { width: 100%; }
 
 /* Login */

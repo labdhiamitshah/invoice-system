@@ -31,7 +31,8 @@ def client(database, monkeypatch):
 
 @pytest.fixture
 def send(client, lines, monkeypatch):
-    def send(name):
+    def send(name, qr=None):
+        monkeypatch.setattr(api, "find_qr", lambda page: qr)
         monkeypatch.setattr(api, "read", lambda ocr, source: (Image.new("RGB", (9, 9)), lines(name)))
         png = BytesIO()
         Image.new("RGB", (9, 9)).save(png, "PNG")

@@ -15,6 +15,8 @@ export const FIELD_LABEL: Record<string, string> = {
   sgst: "SGST (₹)",
   igst: "IGST (₹)",
   total: "Total (₹)",
+  bank_account: "Bank account",
+  ifsc: "IFSC",
   name: "Item",
   quantity: "Qty",
   rate: "Rate (₹)",

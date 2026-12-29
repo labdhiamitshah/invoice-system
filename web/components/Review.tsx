@@ -14,6 +14,7 @@ const GROUPS: [string, InvoiceField[]][] = [
   ["Invoice", ["vendor", "vendor_gstin", "number", "invoice_date"]],
   ["Billed to", ["buyer", "buyer_gstin", "supply_state"]],
   ["Amounts", ["taxable", "cgst", "sgst", "igst", "total"]],
+  ["Pay to", ["bank_account", "ifsc"]],
 ];
 const ITEM_FIELDS: ItemField[] = ["name", "quantity", "rate", "amount"];
 const LOW_CONFIDENCE = 0.95; // same as checks.py
@@ -30,6 +31,7 @@ export function Review({ initial, queue }: { initial: InvoiceRecord; queue: numb
   const [draft, setDraft] = useState<Record<string, string>>({}); // edits not saved yet
   const [active, setActive] = useState<string | null>(null);
   const [extraRow, setExtraRow] = useState(false);
+  const [vendorConfirmed, setVendorConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,9 +40,10 @@ export function Review({ initial, queue }: { initial: InvoiceRecord; queue: numb
   const dirty = Object.keys(edits).length > 0;
   const failed = record.checks.filter((c) => !c.passed);
   const passed = record.checks.filter((c) => c.passed);
-  // "Layout is familiar" only asks a person to look, so it doesn't make approving an override.
-  const override = failed.some((c) => c.name !== "Layout is familiar");
-  const suggested = failed.flatMap((c) => Object.keys(c.suggestions));
+  const override = failed.some((c) => c.level !== "ask");
+  const alarming = failed.filter((c) => c.level === "alarm");
+  const alarmed = alarming.flatMap((c) => c.fields);
+  const flagged = failed.flatMap((c) => [...Object.keys(c.suggestions), ...c.fields]);
   const corrected = new Set(record.history.filter((e) => e.field).map((e) => e.field));
   const unsure = Object.keys(record.sources).filter((f) => record.sources[f].confidence < LOW_CONFIDENCE && !corrected.has(f));
   const itemCount = record.invoice.items.length + (extraRow ? 1 : 0);
@@ -63,10 +66,11 @@ export function Review({ initial, queue }: { initial: InvoiceRecord; queue: numb
   const clear = () => {
     setDraft({});
     setExtraRow(false);
+    setVendorConfirmed(false); // a correction can change what there is to confirm
   };
   const save = (changes: Record<string, string | null>) => run(() => correctInvoice(record.id, changes), clear);
   const decide = (status: Status) =>
-    run(() => decideInvoice(record.id, status), () => {
+    run(() => decideInvoice(record.id, status, vendorConfirmed), () => {
       if (status !== "needs_review") router.push(next ? `/invoices/${next}` : "/");
     });
 
@@ -74,7 +78,7 @@ export function Review({ initial, queue }: { initial: InvoiceRecord; queue: numb
     <input
       id={path}
       aria-label={label}
-      className={suggested.includes(path) ? "doubtful" : undefined}
+      className={alarmed.includes(path) ? "alarmed" : flagged.includes(path) ? "doubtful" : undefined}
       type={path === "invoice_date" ? "date" : "text"}
       inputMode={/taxable|[csi]gst$|total|quantity|rate|amount/.test(path) ? "decimal" : undefined}
       value={draft[path] ?? saved(record, path)}
@@ -96,14 +100,14 @@ export function Review({ initial, queue }: { initial: InvoiceRecord; queue: numb
         {next !== undefined && <Link href={`/invoices/${next}`} className="button plain">Next to review ({others.length})<Icon name="right" /></Link>}
       </div>
 
-      <Viewer record={record} active={active} doubtful={new Set([...suggested, ...unsure])} onPick={(field) => document.getElementById(field)?.focus()} />
+      <Viewer record={record} active={active} doubtful={new Set([...flagged, ...unsure])} alarmed={new Set(alarmed)} onPick={(field) => document.getElementById(field)?.focus()} />
 
       <div className="panel">
         <div className="details">
-          <section className={failed.length ? "verdict review" : "verdict clear"} aria-label="Checks">
+          <section className={`verdict ${alarming.length ? "alarm" : failed.length ? "review" : "clear"}`} aria-label="Checks">
             <h2>
               <Icon name={failed.length ? "alert" : "check"} />
-              {failed.length ? `${failed.length} ${failed.length === 1 ? "thing" : "things"} to check` : "All checks passed"}
+              {alarming.length ? "Don’t pay this yet" : failed.length ? `${failed.length} ${failed.length === 1 ? "thing" : "things"} to check` : "All checks passed"}
             </h2>
             {failed.map((c) => (
               <div key={c.name} className="problem">
@@ -118,7 +122,7 @@ export function Review({ initial, queue }: { initial: InvoiceRecord; queue: numb
             {passed.length > 0 && (
               <details>
                 <summary>{failed.length ? `${passed.length} ${passed.length === 1 ? "check" : "checks"} passed` : "See what was checked"}</summary>
-                <ul>{passed.map((c) => <li key={c.name}><Icon name="check" size={16} />{c.name}</li>)}</ul>
+                <ul>{passed.map((c) => <li key={c.name}><Icon name="check" size={16} /><span>{c.name}{c.note && <small>{c.note}</small>}</span></li>)}</ul>
               </details>
             )}
           </section>
@@ -194,7 +198,7 @@ export function Review({ initial, queue }: { initial: InvoiceRecord; queue: numb
                 <li key={i}>
                   {e.action === "corrected"
                     ? `${fieldLabel(e.field!)} changed from ${e.old_value ?? "empty"} to ${e.new_value ?? "empty"}`
-                    : `${e.action === "needs_review" ? (e.actor === "system" ? "Sent to review" : "Reopened") : STATUS_LABEL[e.action]} ${e.actor === "system" ? "automatically" : "by a person"}`}
+                    : `${e.action === "needs_review" ? (e.actor === "system" ? "Sent to review" : "Reopened") : STATUS_LABEL[e.action]} ${e.actor === "system" ? "automatically" : "by a person"}${e.new_value ? `. ${e.new_value}` : ""}`}
                   <time dateTime={e.at} suppressHydrationWarning>
                     {new Date(e.at).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
                   </time>
@@ -215,7 +219,13 @@ export function Review({ initial, queue }: { initial: InvoiceRecord; queue: numb
             </>
           ) : (
             <>
-              <button className={override ? "button outline" : "button approve"} disabled={busy} onClick={() => decide("approved")}>
+              {alarming.length > 0 && (
+                <label className="confirm">
+                  <input type="checkbox" checked={vendorConfirmed} onChange={(e) => setVendorConfirmed(e.target.checked)} />
+                  I called the vendor on a number we already had, and this is correct
+                </label>
+              )}
+              <button className={override ? "button outline" : "button approve"} disabled={busy || (alarming.length > 0 && !vendorConfirmed)} onClick={() => decide("approved")}>
                 <Icon name="check" />{override ? "Approve anyway" : "Approve"}
               </button>
               <button className="button danger" disabled={busy} onClick={() => decide("rejected")}><Icon name="cross" />Reject</button>

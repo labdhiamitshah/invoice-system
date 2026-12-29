@@ -38,4 +38,5 @@ export function uploadInvoice(file: File) {
 
 export const correctInvoice = (id: number, changes: Record<string, string | null>) => send(`/invoices/${id}`, json("PATCH", changes));
 
-export const decideInvoice = (id: number, status: Status) => send(`/invoices/${id}/decision`, json("POST", { status }));
+export const decideInvoice = (id: number, status: Status, vendorConfirmed: boolean) =>
+  send(`/invoices/${id}/decision`, json("POST", { status, vendor_confirmed: vendorConfirmed }));

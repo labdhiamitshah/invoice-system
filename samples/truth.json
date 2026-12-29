@@ -178,5 +178,97 @@
     "sgst": null,
     "igst": "756.00",
     "total": "Rs. 4,956.00"
+  },
+  "7_first_bank_account": {
+    "vendor": "Deccan Office Mart",
+    "vendor_gstin": "29GGGGG0000G1ZG",
+    "number": "DM/26-27/101",
+    "invoice_date": "14 Dec 2026",
+    "buyer": "Demo Retail Pvt Ltd",
+    "buyer_gstin": "27AAAAA0000A1Z2",
+    "items": [
+      {
+        "name": "Filing cabinet",
+        "quantity": "2",
+        "rate": "8,000.00",
+        "amount": "16,000.00"
+      }
+    ],
+    "taxable": "16,000.00",
+    "cgst": null,
+    "sgst": null,
+    "igst": "2,880.00",
+    "total": "18,880.00",
+    "bank_account": "50200012344821",
+    "ifsc": "DEMO0001234"
+  },
+  "8_same_bank_account": {
+    "vendor": "Deccan Office Mart",
+    "vendor_gstin": "29GGGGG0000G1ZG",
+    "number": "DM/26-27/102",
+    "invoice_date": "17 Dec 2026",
+    "buyer": "Demo Retail Pvt Ltd",
+    "buyer_gstin": "27AAAAA0000A1Z2",
+    "items": [
+      {
+        "name": "Whiteboard",
+        "quantity": "4",
+        "rate": "2,500.00",
+        "amount": "10,000.00"
+      }
+    ],
+    "taxable": "10,000.00",
+    "cgst": null,
+    "sgst": null,
+    "igst": "1,800.00",
+    "total": "11,800.00",
+    "bank_account": "50200012344821",
+    "ifsc": "DEMO0001234"
+  },
+  "9_changed_bank_account": {
+    "vendor": "Deccan Office Mart",
+    "vendor_gstin": "29GGGGG0000G1ZG",
+    "number": "DM/26-27/103",
+    "invoice_date": "21 Dec 2026",
+    "buyer": "Demo Retail Pvt Ltd",
+    "buyer_gstin": "27AAAAA0000A1Z2",
+    "items": [
+      {
+        "name": "Office desk",
+        "quantity": "3",
+        "rate": "6,000.00",
+        "amount": "18,000.00"
+      }
+    ],
+    "taxable": "18,000.00",
+    "cgst": null,
+    "sgst": null,
+    "igst": "3,240.00",
+    "total": "21,240.00",
+    "bank_account": "30911122239077",
+    "ifsc": "FAKE0005678"
+  },
+  "10_altered_amount": {
+    "vendor": "Deccan Office Mart",
+    "vendor_gstin": "29GGGGG0000G1ZG",
+    "number": "DM/26-27/104",
+    "invoice_date": "23 Dec 2026",
+    "buyer": "Demo Retail Pvt Ltd",
+    "buyer_gstin": "27AAAAA0000A1Z2",
+    "items": [
+      {
+        "name": "Filing cabinet",
+        "quantity": "5",
+        "rate": "8,000.00",
+        "amount": "40,000.00"
+      }
+    ],
+    "taxable": "40,000.00",
+    "cgst": null,
+    "sgst": null,
+    "igst": "7,200.00",
+    "total": "47,200.00",
+    "bank_account": "50200012344821",
+    "ifsc": "DEMO0001234"
   }
 }

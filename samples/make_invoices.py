@@ -4,7 +4,6 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 OUT = Path(__file__).resolve().parent
-TMP = Path(sys.argv[1]).resolve()
 CHROME = str(next((Path.home() / "Library/Caches/ms-playwright").glob("chromium_headless_shell-*/*/chrome-headless-shell")))
 ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
@@ -41,7 +40,7 @@ def money(x):
     return f"&#8377;{x:,.2f}"
 
 
-def html(vendor, number, date, items, tax, printed, colour, font):
+def html(vendor, number, date, items, tax, printed, colour, font, qr="", bank=""):
     taxable = sum(q * r for _, q, r in items)
     taxes = [("IGST 18%", taxable * .18)] if tax == "IGST" else [("CGST 9%", taxable * .09), ("SGST 9%", taxable * .09)]
     total = printed or taxable + sum(v for _, v in taxes)
@@ -59,7 +58,7 @@ def html(vendor, number, date, items, tax, printed, colour, font):
     <div class=right><b>TAX INVOICE</b><br>No: {number}<br>Date: {date}</div></div>
     <div class=bill><b>Bill to</b><br>{BUYER[0]}<br>{BUYER[1]}<br>GSTIN: {BUYER[2]}<br>Place of supply: Maharashtra (27)</div>
     <table><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr>{rows}</table>
-    <div class=sums>{sums}<div class=total><span>Total</span><span>{money(total)}</span></div></div>
+    {qr}<div class=sums>{sums}<div class=total><span>Total</span><span>{money(total)}</span></div></div>{bank}
     <div class=foot>SAMPLE - fictional invoice for software testing. Not a real transaction.</div>"""
 
 
@@ -74,11 +73,17 @@ def bad_photo(path):
     photo.convert("RGB").filter(ImageFilter.GaussianBlur(1.5)).save(path)
 
 
-for name, *invoice in INVOICES:
-    page, png = TMP / f"{name}.html", OUT / f"{name}.png"
-    page.write_text(html(*invoice))
+def draw(name, markup, tmp):
+    page, png = tmp / f"{name}.html", OUT / f"{name}.png"
+    page.write_text(markup)
     subprocess.run([CHROME, "--headless", "--disable-gpu", "--hide-scrollbars", "--window-size=800,900",
-                    f"--user-data-dir={TMP / 'chrome'}", f"--screenshot={png}", page.as_uri()],
+                    f"--user-data-dir={tmp / 'chrome'}", f"--screenshot={png}", page.as_uri()],
                    check=True, capture_output=True, timeout=60)
-    if name == "3_bad_photo":
-        bad_photo(png)
+    return png
+
+
+if __name__ == "__main__":
+    for name, *invoice in INVOICES:
+        png = draw(name, html(*invoice), Path(sys.argv[1]).resolve())
+        if name == "3_bad_photo":
+            bad_photo(png)

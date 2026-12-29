@@ -17,6 +17,7 @@ import llm
 from checks import all_read, check
 from fields import Invoice, Item, extract
 from ocr import load_ocr, read
+from qr import find_qr
 
 MAX_BYTES = 10 * 1024 * 1024
 MAX_PIXELS = 40_000_000
@@ -99,7 +100,7 @@ def upload(file: UploadFile):
     page.save(jpeg, "JPEG", quality=85)
     invoice, sources, note = understand(lines)
     with db.connect() as conn:
-        return db.load(conn, db.create(conn, file.filename or "invoice", data, jpeg.getvalue(), invoice, sources, note))
+        return db.load(conn, db.create(conn, file.filename or "invoice", data, jpeg.getvalue(), invoice, sources, note, find_qr(page)))
 
 
 @invoices.get("/invoices")
@@ -149,7 +150,8 @@ def drop_empty_items(invoice, sources):
 def correct(invoice_id: int, changes: dict[str, str | None]):
     """A person's corrections. Checks run again, but approving stays a separate step."""
     with db.connect() as conn:
-        record = found(db.load(conn, invoice_id, lock=True))
+        db.one_writer(conn)
+        record = found(db.load(conn, invoice_id))
         if record["status"] != "needs_review":
             raise HTTPException(409, "Reopen this invoice before changing it.")
         values = record["invoice"].model_dump()
@@ -165,23 +167,28 @@ def correct(invoice_id: int, changes: dict[str, str | None]):
             wrong = ", ".join(".".join(map(str, e["loc"])) for e in error.errors())
             raise HTTPException(422, f"Not a valid value for: {wrong}") from error
         invoice, sources = drop_empty_items(invoice, record["sources"])
-        confirmed = {e["field"] for e in record["history"] if e["action"] == "corrected"} | changes.keys()
-        db.save(conn, invoice_id, invoice, sources, confirmed, record["note"])
+        db.save(conn, invoice_id, invoice, sources)
         return db.load(conn, invoice_id)
 
 
 class Decision(BaseModel):
     status: Status
+    vendor_confirmed: bool = False  # the person called the vendor about an alarm
 
 
 @invoices.post("/invoices/{invoice_id}/decision")
 def decide(invoice_id: int, decision: Decision):
     """Approve, reject or reopen. A person may approve despite a failed check; the history records it."""
     with db.connect() as conn:
-        record = found(db.load(conn, invoice_id, lock=True))
+        db.one_writer(conn)
+        record = found(db.load(conn, invoice_id))
         if (record["status"] == "needs_review") == (decision.status == "needs_review"):
             raise HTTPException(409, f"This invoice is already {record['status'].replace('_', ' ')}.")
-        db.set_status(conn, invoice_id, decision.status, "person")
+        alarm = decision.status == "approved" and any(c.level == "alarm" and not c.passed for c in record["checks"])
+        if alarm and not decision.vendor_confirmed:
+            raise HTTPException(409, "Confirm this with the vendor before approving.")
+        db.set_status(conn, invoice_id, decision.status, "person", "Confirmed with the vendor" if alarm else None)
+        db.recheck_waiting(conn, record["invoice"])
         return db.load(conn, invoice_id)
 
 

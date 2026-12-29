@@ -7,6 +7,7 @@ from psycopg_pool import ConnectionPool
 
 from checks import Check, check
 from fields import Invoice, Source
+from qr import SignedQR
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS invoices (
@@ -32,6 +33,10 @@ CREATE TABLE IF NOT EXISTS invoices (
     igst          NUMERIC,
     total         NUMERIC
 );
+-- Added later, so databases made before them catch up
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS bank_account TEXT;
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS ifsc TEXT;
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS qr JSONB;
 CREATE INDEX IF NOT EXISTS invoices_duplicate ON invoices (vendor_gstin, number);
 CREATE TABLE IF NOT EXISTS items (
     invoice_id BIGINT NOT NULL REFERENCES invoices ON DELETE CASCADE,
@@ -78,6 +83,11 @@ def connect():
     return pool.connection()
 
 
+def one_writer(conn):
+    # shortcut: one change at a time, so two uploads can't miss each other. Lock per vendor if this ever gets busy.
+    conn.execute("SELECT pg_advisory_xact_lock(1)")
+
+
 def add_event(conn, invoice_id, actor, action, field=None, old=None, new=None):
     conn.execute(
         "INSERT INTO events (invoice_id, actor, action, field, old_value, new_value) VALUES (%s, %s, %s, %s, %s, %s)",
@@ -85,19 +95,25 @@ def add_event(conn, invoice_id, actor, action, field=None, old=None, new=None):
     )
 
 
-def save(conn, invoice_id, invoice, sources, confirmed=(), note=None):
+def save(conn, invoice_id, invoice, sources):
     """Store the invoice's fields and rerun its checks. Returns the checks."""
     duplicate_of = None
     if invoice.vendor_gstin and invoice.number:
-        # Two copies uploaded at the same moment must not both miss each other.
-        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"{invoice.vendor_gstin} {invoice.number}",))
         earlier = conn.execute(
             """SELECT id FROM invoices WHERE vendor_gstin = %s AND upper(number) = upper(%s) AND id <> %s
                AND (status = 'approved' OR (status = 'needs_review' AND id < %s)) ORDER BY id LIMIT 1""",
             (invoice.vendor_gstin, invoice.number, invoice_id, invoice_id),
         ).fetchone()
         duplicate_of = earlier and earlier["id"]
-    checks = check(invoice, sources, duplicate_of, confirmed, note)
+    trusted = conn.execute(
+        """SELECT bank_account AS account, ifsc, count(*) AS invoices FROM invoices
+           WHERE vendor_gstin = %s AND status = 'approved' AND bank_account IS NOT NULL AND id <> %s
+           GROUP BY bank_account, ifsc ORDER BY max(id) DESC""",
+        (invoice.vendor_gstin, invoice_id),
+    ).fetchall()
+    confirmed = {e["field"] for e in conn.execute("SELECT field FROM events WHERE invoice_id = %s AND action = 'corrected'", (invoice_id,))}
+    row = conn.execute("SELECT note, qr FROM invoices WHERE id = %s", (invoice_id,)).fetchone()
+    checks = check(invoice, sources, duplicate_of, confirmed, row["note"], trusted, row["qr"] and SignedQR(**row["qr"]))
     conn.execute(
         f"UPDATE invoices SET checks = %s, sources = %s, {', '.join(f'{f} = %s' for f in FIELDS)} WHERE id = %s",
         (Jsonb([c.model_dump() for c in checks]), Jsonb({f: s.model_dump() for f, s in sources.items()}), *(getattr(invoice, f) for f in FIELDS), invoice_id),
@@ -108,26 +124,34 @@ def save(conn, invoice_id, invoice, sources, confirmed=(), note=None):
     return checks
 
 
-def create(conn, filename, original, page, invoice, sources, note=None):
+def create(conn, filename, original, page, invoice, sources, note=None, qr=None):
+    one_writer(conn)
     row = conn.execute(
-        "INSERT INTO invoices (status, filename, original, page, note) VALUES ('needs_review', %s, %s, %s, %s) RETURNING id",
-        (filename, original, page, note),
+        "INSERT INTO invoices (status, filename, original, page, note, qr) VALUES ('needs_review', %s, %s, %s, %s, %s) RETURNING id",
+        (filename, original, page, note, qr and Jsonb(qr.model_dump(mode="json"))),
     ).fetchone()
-    checks = save(conn, row["id"], invoice, sources, note=note)
+    checks = save(conn, row["id"], invoice, sources)
     set_status(conn, row["id"], "approved" if all(c.passed for c in checks) else "needs_review", "system")
     return row["id"]
 
 
-def set_status(conn, invoice_id, status, actor):
+def set_status(conn, invoice_id, status, actor, detail=None):
     conn.execute("UPDATE invoices SET status = %s WHERE id = %s", (status, invoice_id))
-    add_event(conn, invoice_id, actor, status)
+    add_event(conn, invoice_id, actor, status, new=detail)
 
 
-def load(conn, invoice_id, lock=False):
+def recheck_waiting(conn, invoice):
+    """After a decision, this vendor's waiting invoices may have a different trusted account or duplicate."""
+    waiting = conn.execute("SELECT id FROM invoices WHERE vendor_gstin = %s AND status = 'needs_review'", (invoice.vendor_gstin,)).fetchall()
+    for row in waiting:
+        record = load(conn, row["id"])
+        save(conn, row["id"], record["invoice"], record["sources"])
+
+
+def load(conn, invoice_id):
     """One invoice with its items, checks and history, or None."""
     row = conn.execute(
-        f"SELECT id, created_at, status, filename, note, sources, checks, {', '.join(FIELDS)} FROM invoices WHERE id = %s"
-        + (" FOR UPDATE" if lock else ""),
+        f"SELECT id, created_at, status, filename, note, sources, checks, {', '.join(FIELDS)} FROM invoices WHERE id = %s",
         (invoice_id,),
     ).fetchone()
     if row is None:

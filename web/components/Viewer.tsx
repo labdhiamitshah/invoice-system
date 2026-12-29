@@ -6,7 +6,7 @@ import { fieldLabel } from "@/lib/format";
 import type { InvoiceRecord } from "@/lib/types";
 
 /** The invoice picture, with a box over every value that was read. */
-export function Viewer({ record, active, doubtful, onPick }: { record: InvoiceRecord; active: string | null; doubtful: Set<string>; onPick: (field: string) => void }) {
+export function Viewer({ record, active, doubtful, alarmed, onPick }: { record: InvoiceRecord; active: string | null; doubtful: Set<string>; alarmed: Set<string>; onPick: (field: string) => void }) {
   const [page, setPage] = useState<{ width: number; height: number } | null>(null);
   const [zoom, setZoom] = useState(1);
   const measure = (img: HTMLImageElement) => setPage({ width: img.naturalWidth, height: img.naturalHeight });
@@ -35,7 +35,7 @@ export function Viewer({ record, active, doubtful, onPick }: { record: InvoiceRe
               tabIndex={-1} // the fields themselves are reachable by keyboard
               title={fieldLabel(field)}
               aria-label={`Go to ${fieldLabel(field)}`}
-              className={`box${doubtful.has(field) ? " doubtful" : ""}${field === active ? " active" : ""}`}
+              className={`box${alarmed.has(field) ? " alarmed" : doubtful.has(field) ? " doubtful" : ""}${field === active ? " active" : ""}`}
               onClick={() => onPick(field)}
               style={{
                 left: `${(left / page.width) * 100}%`,

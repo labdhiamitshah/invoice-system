@@ -2,6 +2,7 @@
 import re
 from decimal import Decimal
 from itertools import product
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -21,10 +22,13 @@ class Check(BaseModel):
     passed: bool
     problem: str | None = None
     suggestions: dict[str, str] = {}  # field -> likely value, for a person to confirm
+    level: Literal["ask", "problem", "alarm"] = "problem"  # ask: just needs a look. alarm: may be fraud
+    fields: list[str] = []  # what to highlight on the page
+    note: str | None = None  # what a passed check found
 
 
-def result(name, problems, suggestions=None):
-    return Check(name=name, passed=not problems, problem=". ".join(problems) or None, suggestions=(suggestions or {}) if problems else {})
+def result(name, problems, suggestions=None, **more):
+    return Check(name=name, passed=not problems, problem=". ".join(problems) or None, suggestions=(suggestions or {}) if problems else {}, **more)
 
 
 def money(value):
@@ -70,10 +74,15 @@ def suggest_gstin(gstin):
     return fixed if valid_gstin(fixed) else None
 
 
-def check(invoice: Invoice, sources, duplicate_of=None, confirmed=(), note=None):
-    """Run every check. `confirmed` holds fields a person has already corrected; `note` says why a person must look anyway."""
+def check(invoice: Invoice, sources, duplicate_of=None, confirmed=(), note=None, trusted=(), qr=None):
+    """Run every check. `confirmed` holds fields a person has already corrected; `note` says why a person must look anyway.
+
+    `trusted` lists the bank accounts on this vendor's approved invoices, newest first. `qr` is its signed QR code.
+    """
     items = item_sums(invoice)
     return [
+        bank_account(invoice, sources, trusted),
+        signed_qr(invoice, qr),
         all_read(invoice),
         confident(sources, confirmed),
         gstins(invoice),
@@ -81,8 +90,53 @@ def check(invoice: Invoice, sources, duplicate_of=None, confirmed=(), note=None)
         total_sum(invoice, items.suggestions.get("taxable")),
         tax_type(invoice),
         result("Not a duplicate", [f"Same vendor and invoice number as invoice {duplicate_of}"] if duplicate_of else []),
-        result("Layout is familiar", [note] if note else []),
+        result("Layout is familiar", [note] if note else [], level="ask"),
     ]
+
+
+def bank_account(inv, sources, trusted):
+    name, fields = "Bank account is known", ["bank_account", "ifsc"]
+    if not inv.bank_account:
+        if inv.ifsc or "bank_account" in sources:
+            return result(name, ["The bank account could not be read"], fields=fields)
+        return result(name, [], note="No bank account is printed")
+    ending = inv.bank_account[-4:]
+    if not trusted:
+        return result(name, [f"First bank account seen for this vendor, ending in {ending}. Confirm it with them before approving"], fields=fields, level="ask")
+    call = "Call the vendor on a number you already have, not one from this invoice"
+    same = [t for t in trusted if t["account"] == inv.bank_account]
+    if not same:
+        times = trusted[0]["invoices"]
+        past = f"{times} approved {'invoice' if times == 1 else 'invoices'}"
+        return result(name, [f"This vendor's account ended in {trusted[0]['account'][-4:]} on {past}. This one ends in {ending}. {call}"], fields=fields, level="alarm")
+    codes = {t["ifsc"] for t in same if t["ifsc"]}
+    if inv.ifsc and codes and inv.ifsc not in codes:
+        return result(name, [f"The account number is known, but its IFSC changed from {codes.pop()} to {inv.ifsc}. {call}"], fields=["ifsc"], level="alarm")
+    times = sum(t["invoices"] for t in same)
+    return result(name, [], note=f"Same account as {times} approved {'invoice' if times == 1 else 'invoices'}")
+
+
+def signed_qr(inv, qr):
+    name = "Matches its signed QR code"
+    if qr is None:
+        return result(name, [], note="No government QR code was found")
+    if qr.signature == "invalid":
+        return result(name, ["The QR code's signature is not genuine"], level="alarm")
+    same = {
+        "vendor_gstin": lambda a, b: a.upper() == b.upper(),
+        "buyer_gstin": lambda a, b: a.upper() == b.upper(),
+        "number": lambda a, b: a.upper() == b.upper(),
+        "invoice_date": lambda a, b: a == b,
+        "total": close,
+    }
+    show = lambda value: money(value) if isinstance(value, Decimal) else f"{value:%d %b %Y}" if hasattr(value, "year") else value
+    differ = [f for f, matches in same.items() if getattr(inv, f) is not None and not matches(getattr(inv, f), getattr(qr, f))]
+    if differ:
+        problems = [f"The {NAMES.get(f, f)} here is {show(getattr(inv, f))}, but the QR code says {show(getattr(qr, f))}" for f in differ]
+        return result(name, problems + ["If the page really shows this, it may have been altered"], fields=differ, level="alarm")
+    compared = sum(getattr(inv, f) is not None for f in same)
+    signature = "The signature is valid" if qr.signature == "valid" else "The signature itself was not checked"
+    return result(name, [], note=f"{compared} values match. {signature}")
 
 
 def all_read(inv):

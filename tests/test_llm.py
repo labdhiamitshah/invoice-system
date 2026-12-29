@@ -9,7 +9,7 @@ from checks import check
 ANSWER = {
     "vendor": 1, "vendor_gstin": 3, "number": 7, "invoice_date": 6, "buyer": 9, "buyer_gstin": 11,
     "items": [{"name": 22, "quantity": 24, "rate": 20, "amount": 23}, {"name": 26, "quantity": 28, "rate": 29, "amount": 32}],
-    "taxable": None, "cgst": None, "sgst": None, "igst": 33, "total": 36,
+    "taxable": None, "cgst": None, "sgst": None, "igst": 33, "total": 36, "bank_account": None, "ifsc": None,
 }
 
 

@@ -33,6 +33,8 @@ class Invoice(BaseModel):
     sgst: Decimal | None = None
     igst: Decimal | None = None
     total: Decimal | None = None
+    bank_account: str | None = None
+    ifsc: str | None = None
 
 
 class Source(BaseModel):
@@ -92,6 +94,17 @@ def parse_date(text):
     return None
 
 
+def parse_account(text):
+    match = re.search(r"\d[\d \-]{7,}\d", text)
+    digits = match and re.sub(r"\D", "", match[0])
+    return digits if digits and 9 <= len(digits) <= 18 else None
+
+
+def parse_ifsc(text):
+    match = re.search(r"\b([A-Z]{4})[0O]([A-Z0-9]{6})\b", text.upper())  # the fifth character is always a zero
+    return match and f"{match[1]}0{match[2]}"
+
+
 def beside(words, label):
     """The nearest word to the right of a label, on the same row."""
     row = [w for w in words if w is not label and w.left > label.left and abs(w.y - label.y) < 0.6 * label.height]
@@ -149,6 +162,14 @@ def extract(lines):
         match = re.search(r"place of supply.*\((\d\d)\)", word.text, re.IGNORECASE)
         if match:
             invoice.supply_state = keep("supply_state", match[1], word)
+
+    text, word = labelled(words, r"(bank )?(a/?c|acc(oun)?t)\.? ?(no|number)\b")
+    if text:
+        invoice.bank_account = parse_account(text)
+        sources["bank_account"] = word.source  # kept even if unreadable, so the check knows one is printed
+    text, word = labelled(words, r"ifsc( code)?\b")
+    if text:
+        invoice.ifsc = keep("ifsc", parse_ifsc(text), word)
 
     # Item table: everything between the column headings and the first total
     columns = {}
